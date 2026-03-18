@@ -1,6 +1,6 @@
 # Four Finger Keyboard
 
-A small React + Vite prototype for exploring a four-finger chord keyboard.
+A small React + Vite prototype for exploring a four-key chord keyboard.
 
 ## Run
 
@@ -11,12 +11,13 @@ npm run dev
 
 ## Controls
 
-- `D` and `F` are the left hand.
-- `J` and `K` are the right hand.
-- `L` and `R` are produced by single-finger presses.
-- `B` is produced by pressing both keys on the same hand within a short time window.
+- `F` and `J` are the letter keys.
+- `F` represents the left letter stroke and `J` represents the right letter stroke.
+- `F` + `J` together produces `•`.
+- `K` finishes the current sequence immediately.
+- `DD` is backspace.
 
 ## Notes
 
-The current alphabet uses the draft mapping from the original idea: 29 short
-patterns are mapped to the most common English letters.
+The current alphabet uses 29 short patterns mapped onto common English letters,
+with `D` and `K` acting as modifier keys.

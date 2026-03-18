@@ -1,8 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 
-type KeyId = "L1" | "L2" | "R1" | "R2";
+type KeyId = "D" | "F" | "J" | "K";
 type SymbolKey = "L" | "R" | "B";
-type PatternValue = string | "BACKSPACE";
 
 type KeyDefinition = {
   id: KeyId;
@@ -57,7 +56,6 @@ const PATTERN_VALUES = [
   "e",
   "t",
   "a",
-  "BACKSPACE",
   "o",
   "i",
   "n",
@@ -81,13 +79,13 @@ const PATTERN_VALUES = [
   "x",
   "q",
   "z",
-] as const satisfies readonly PatternValue[];
+] as const;
 
 const KEYS: KeyDefinition[] = [
-  { id: "L1", hand: "Left hand", side: "L", keyHint: "D" },
-  { id: "L2", hand: "Left hand", side: "L", keyHint: "F" },
-  { id: "R1", hand: "Right hand", side: "R", keyHint: "J" },
-  { id: "R2", hand: "Right hand", side: "R", keyHint: "K" },
+  { id: "D", hand: "Left hand", side: "L", keyHint: "D" },
+  { id: "F", hand: "Left hand", side: "L", keyHint: "F" },
+  { id: "J", hand: "Right hand", side: "R", keyHint: "J" },
+  { id: "K", hand: "Right hand", side: "R", keyHint: "K" },
 ];
 
 const KEY_MAP: Record<KeyId, KeyDefinition> = KEYS.reduce(
@@ -95,7 +93,7 @@ const KEY_MAP: Record<KeyId, KeyDefinition> = KEYS.reduce(
   {} as Record<KeyId, KeyDefinition>
 );
 
-const PATTERN_MAP: Record<string, PatternValue> = PATTERNS.reduce(
+const PATTERN_MAP: Record<string, string> = PATTERNS.reduce(
   (acc, pattern, index) => {
     const value = PATTERN_VALUES[index];
     if (value) {
@@ -103,25 +101,29 @@ const PATTERN_MAP: Record<string, PatternValue> = PATTERNS.reduce(
     }
     return acc;
   },
-  {} as Record<string, PatternValue>
+  {} as Record<string, string>
 );
 
 const KEYBOARD_TO_ID: Record<string, KeyId> = {
-  d: "L1",
-  f: "L2",
-  j: "R1",
-  k: "R2",
+  d: "D",
+  f: "F",
+  j: "J",
+  k: "K",
 };
 
+const LETTER_KEYS: KeyId[] = ["F", "J"];
+
 export default function App() {
-  const [currentSequence, setCurrentSequence] = useState("");
+  const [displaySequence, setDisplaySequence] = useState("");
   const [output, setOutput] = useState("");
   const [activeKeys, setActiveKeys] = useState<KeyId[]>([]);
   const [mistakes, setMistakes] = useState(0);
-  const [showPhysicalMapping, setShowPhysicalMapping] = useState(false);
+  const [labelMode, setLabelMode] = useState<"physical" | "positional">("physical");
 
   const currentSequenceRef = useRef("");
+  const displaySequenceRef = useRef("");
   const sequenceTimerRef = useRef<number | null>(null);
+  const displaySequenceTimerRef = useRef<number | null>(null);
   const pendingPressRef = useRef<PressInfo | null>(null);
   const pendingSingleTimerRef = useRef<number | null>(null);
   const pressedKeysRef = useRef<Set<string>>(new Set());
@@ -134,28 +136,47 @@ export default function App() {
         pattern,
         value: PATTERN_VALUES[index],
       })),
-    []
+    [labelMode]
   );
 
   function formatPattern(pattern: string) {
-    if (!showPhysicalMapping) {
-      return pattern;
-    }
-
     return pattern
       .split("")
       .map((symbol) => {
         if (symbol === "L") {
-          return "F";
+          return labelMode === "physical" ? "F" : "L";
         }
 
         if (symbol === "R") {
-          return "J";
+          return labelMode === "physical" ? "J" : "R";
         }
 
-        return "•";
+        if (symbol === "B") {
+          return "•";
+        }
+
+        if (symbol === "D") {
+          return labelMode === "physical" ? "D" : "\u2190";
+        }
+
+        if (symbol === "K") {
+          return labelMode === "physical" ? "K" : "\u2192";
+        }
+
+        return symbol;
       })
       .join("");
+  }
+
+  function formatKeyLabel(id: KeyId) {
+    if (labelMode === "physical") {
+      return id;
+    }
+
+    if (id === "D") return "\u2190";
+    if (id === "F") return "L";
+    if (id === "J") return "R";
+    return "\u2192";
   }
 
   function formatSequence(sequence: string) {
@@ -164,6 +185,56 @@ export default function App() {
     }
 
     return formatPattern(sequence);
+  }
+
+  function setVisibleSequence(nextSequence: string) {
+    if (displaySequenceTimerRef.current) {
+      window.clearTimeout(displaySequenceTimerRef.current);
+      displaySequenceTimerRef.current = null;
+    }
+
+    displaySequenceRef.current = nextSequence;
+    setDisplaySequence(nextSequence);
+  }
+
+  function appendVisibleToken(token: string) {
+    setVisibleSequence(`${displaySequenceRef.current}${token}`);
+  }
+
+  function scheduleVisibleSequenceClear(delayMs = 220) {
+    if (displaySequenceTimerRef.current) {
+      window.clearTimeout(displaySequenceTimerRef.current);
+    }
+
+    displaySequenceTimerRef.current = window.setTimeout(() => {
+      displaySequenceRef.current = "";
+      setDisplaySequence("");
+      displaySequenceTimerRef.current = null;
+    }, delayMs);
+  }
+
+  function commitSequence() {
+    const sequenceToFlush = currentSequenceRef.current;
+
+    if (sequenceTimerRef.current) {
+      window.clearTimeout(sequenceTimerRef.current);
+      sequenceTimerRef.current = null;
+    }
+
+    if (!sequenceToFlush) {
+      return;
+    }
+
+    const value = PATTERN_MAP[sequenceToFlush];
+
+    if (value) {
+      setOutput((prevOutput) => `${prevOutput}${value}`);
+    } else {
+      setMistakes((prevMistakes) => prevMistakes + 1);
+    }
+
+    currentSequenceRef.current = "";
+    scheduleVisibleSequenceClear();
   }
 
   function queueSymbol(symbol: SymbolKey) {
@@ -175,35 +246,58 @@ export default function App() {
 
     if (next.length > MAX_PATTERN_LENGTH) {
       currentSequenceRef.current = "";
-      setCurrentSequence("");
+      scheduleVisibleSequenceClear();
       setMistakes((prevMistakes) => prevMistakes + 1);
       return;
     }
 
     currentSequenceRef.current = next;
-    setCurrentSequence(next);
+    appendVisibleToken(symbol);
 
     sequenceTimerRef.current = window.setTimeout(() => {
-      const sequenceToFlush = currentSequenceRef.current;
-      const value = PATTERN_MAP[sequenceToFlush];
-
-      if (value === "BACKSPACE") {
-        setOutput((prevOutput) => prevOutput.slice(0, -1));
-      } else if (value) {
-        setOutput((prevOutput) => `${prevOutput}${value}`);
-      } else if (sequenceToFlush) {
-        setMistakes((prevMistakes) => prevMistakes + 1);
-      }
-
-      currentSequenceRef.current = "";
-      setCurrentSequence("");
-      sequenceTimerRef.current = null;
+      commitSequence();
     }, SEQUENCE_RESET_MS);
   }
 
   function registerPress(id: KeyId) {
     const now = Date.now();
+    const pendingPress = pendingPressRef.current;
     const lastAcceptedPress = lastAcceptedPressRef.current;
+
+    if (id === "K") {
+      if (pendingSingleTimerRef.current) {
+        window.clearTimeout(pendingSingleTimerRef.current);
+        pendingSingleTimerRef.current = null;
+      }
+
+      if (pendingPress && LETTER_KEYS.includes(pendingPress.id)) {
+        queueSymbol(KEY_MAP[pendingPress.id].side);
+        pendingPressRef.current = null;
+      }
+
+      appendVisibleToken("K");
+      commitSequence();
+      return;
+    }
+
+    if (id === "D") {
+      const nextVisibleSequence = `${displaySequenceRef.current}D`;
+      setVisibleSequence(nextVisibleSequence);
+
+      if (nextVisibleSequence.endsWith("DD")) {
+        if (pendingSingleTimerRef.current) {
+          window.clearTimeout(pendingSingleTimerRef.current);
+          pendingSingleTimerRef.current = null;
+        }
+
+        currentSequenceRef.current = "";
+        pendingPressRef.current = null;
+        setOutput((prevOutput) => prevOutput.slice(0, -1));
+        scheduleVisibleSequenceClear();
+      }
+
+      return;
+    }
 
     if (
       lastAcceptedPress &&
@@ -220,13 +314,17 @@ export default function App() {
     activeKeysRef.current.add(id);
     lastAcceptedPressRef.current = { id, time: now };
     const currentKey = KEY_MAP[id];
-    const pendingPress = pendingPressRef.current;
 
     setActiveKeys((prev) => (prev.includes(id) ? prev : [...prev, id]));
+
+    if (!LETTER_KEYS.includes(id)) {
+      return;
+    }
 
     if (
       pendingPress &&
       pendingPress.id !== id &&
+      LETTER_KEYS.includes(pendingPress.id) &&
       now - pendingPress.time <= THRESHOLD_MS
     ) {
       if (pendingSingleTimerRef.current) {
@@ -244,7 +342,9 @@ export default function App() {
         window.clearTimeout(pendingSingleTimerRef.current);
       }
 
-      queueSymbol(KEY_MAP[pendingPress.id].side);
+      if (LETTER_KEYS.includes(pendingPress.id)) {
+        queueSymbol(KEY_MAP[pendingPress.id].side);
+      }
     }
 
     pendingPressRef.current = { id, time: now };
@@ -265,9 +365,10 @@ export default function App() {
 
   function resetOutput() {
     setOutput("");
-    setCurrentSequence("");
     setMistakes(0);
     currentSequenceRef.current = "";
+    displaySequenceRef.current = "";
+    setDisplaySequence("");
     pendingPressRef.current = null;
     lastAcceptedPressRef.current = null;
     activeKeysRef.current.clear();
@@ -325,6 +426,10 @@ export default function App() {
       if (pendingSingleTimerRef.current) {
         window.clearTimeout(pendingSingleTimerRef.current);
       }
+
+      if (displaySequenceTimerRef.current) {
+        window.clearTimeout(displaySequenceTimerRef.current);
+      }
     };
   }, []);
 
@@ -349,7 +454,7 @@ export default function App() {
 
             <div className="status-panel compact">
               <span className="status-label">Current sequence</span>
-              <div className="sequence-box">{formatSequence(currentSequence)}</div>
+              <div className="sequence-box">{formatSequence(displaySequence)}</div>
               <span className="status-meta">Mistakes: {mistakes}</span>
             </div>
           </div>
@@ -357,7 +462,7 @@ export default function App() {
           <div className="keyboard">
             {KEYS.map((key) => {
               const isActive = activeKeys.includes(key.id);
-              const isPrimaryKey = key.id === "L2" || key.id === "R1";
+              const isPrimaryKey = key.id === "F" || key.id === "J";
 
               return (
                 <button
@@ -368,7 +473,7 @@ export default function App() {
                   onPointerUp={() => releasePress(key.id)}
                   onPointerLeave={() => releasePress(key.id)}
                 >
-                  <span className="key-letter">{key.keyHint}</span>
+                  <span className="key-letter">{formatKeyLabel(key.id)}</span>
                 </button>
               );
             })}
@@ -385,15 +490,21 @@ export default function App() {
           <div className="legend-header">
             <div>
               <div className="eyebrow">Pattern map</div>
-              <h2>Current letter layout</h2>
+              <h2>Letter layout</h2>
             </div>
             <label className="mapping-toggle">
-              <span className="mapping-toggle-text">Show F/J mapping</span>
+              <span className="mapping-toggle-text">
+                {labelMode === "physical" ? "D / F / J / K" : "\u2190 / L / R / \u2192"}
+              </span>
               <button
                 type="button"
-                className={`toggle-switch ${showPhysicalMapping ? "on" : ""}`}
-                aria-pressed={showPhysicalMapping}
-                onClick={() => setShowPhysicalMapping((prev) => !prev)}
+                className={`toggle-switch ${labelMode === "positional" ? "on" : ""}`}
+                aria-pressed={labelMode === "positional"}
+                onClick={() =>
+                  setLabelMode((prev) =>
+                    prev === "physical" ? "positional" : "physical"
+                  )
+                }
               >
                 <span className="toggle-knob" />
               </button>
@@ -404,16 +515,18 @@ export default function App() {
             {legendEntries.map(({ pattern, value }) => (
               <div className="legend-item" key={pattern}>
                 <span className="legend-pattern">{formatPattern(pattern)}</span>
-                <span className="legend-letter">
-                  {value === "BACKSPACE" ? "⌫" : value}
-                </span>
+                <span className="legend-letter">{value}</span>
               </div>
             ))}
           </div>
 
           <p className="legend-note">
-            <strong>B</strong> means pressing two keys together within {THRESHOLD_MS} ms.
-            {showPhysicalMapping ? " In F/J mode, • marks that chord." : ""}
+            <strong>•</strong> means pressing{" "}
+            <strong>{labelMode === "physical" ? "F and J" : "L and R"}</strong>{" "}
+            together within {THRESHOLD_MS} ms.{" "}
+            <strong>{labelMode === "physical" ? "K" : "\u2192"}</strong> finishes a
+            sequence.{" "}
+            <strong>{labelMode === "physical" ? "DD" : "\u2190\u2190"}</strong> is backspace.
           </p>
         </section>
       </main>

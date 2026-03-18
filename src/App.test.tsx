@@ -28,7 +28,7 @@ describe("App", () => {
     vi.useRealTimers();
   });
 
-  it("commits a simultaneous F and K press to a", () => {
+  it("commits a simultaneous F and J press to a", () => {
     vi.useFakeTimers();
 
     render(
@@ -40,9 +40,9 @@ describe("App", () => {
     act(() => {
       fireEvent.keyDown(window, { key: "f" });
       vi.advanceTimersByTime(50);
-      fireEvent.keyDown(window, { key: "k" });
+      fireEvent.keyDown(window, { key: "j" });
       fireEvent.keyUp(window, { key: "f" });
-      fireEvent.keyUp(window, { key: "k" });
+      fireEvent.keyUp(window, { key: "j" });
       vi.advanceTimersByTime(600);
     });
 
@@ -53,7 +53,57 @@ describe("App", () => {
     vi.useRealTimers();
   });
 
-  it("uses FF as backspace", () => {
+  it("uses K to finish the current sequence immediately", () => {
+    vi.useFakeTimers();
+
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>
+    );
+
+    act(() => {
+      fireEvent.keyDown(window, { key: "f" });
+      fireEvent.keyUp(window, { key: "f" });
+      vi.advanceTimersByTime(151);
+      fireEvent.keyDown(window, { key: "k" });
+      fireEvent.keyUp(window, { key: "k" });
+    });
+
+    const outputBox = screen.getByText("Output").nextElementSibling as HTMLElement;
+
+    expect(outputBox).toHaveTextContent(/^e$/);
+
+    vi.useRealTimers();
+  });
+
+  it("maps FF to o", () => {
+    vi.useFakeTimers();
+
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>
+    );
+
+    act(() => {
+      fireEvent.keyDown(window, { key: "f" });
+      fireEvent.keyUp(window, { key: "f" });
+      vi.advanceTimersByTime(151);
+      fireEvent.keyDown(window, { key: "f" });
+      fireEvent.keyUp(window, { key: "f" });
+      vi.advanceTimersByTime(151);
+      vi.advanceTimersByTime(600);
+    });
+
+    const outputBox = screen.getByText("Output").nextElementSibling as HTMLElement;
+
+    expect(outputBox).toHaveTextContent(/^o$/);
+ 
+    vi.useRealTimers();
+  });
+
+  it("uses DD as backspace", () => {
     vi.useFakeTimers();
 
     render(
@@ -68,18 +118,66 @@ describe("App", () => {
       vi.advanceTimersByTime(151);
       vi.advanceTimersByTime(600);
 
-      fireEvent.keyDown(window, { key: "f" });
-      fireEvent.keyUp(window, { key: "f" });
-      vi.advanceTimersByTime(151);
-      fireEvent.keyDown(window, { key: "f" });
-      fireEvent.keyUp(window, { key: "f" });
-      vi.advanceTimersByTime(151);
-      vi.advanceTimersByTime(600);
+      fireEvent.keyDown(window, { key: "d" });
+      fireEvent.keyUp(window, { key: "d" });
+      vi.advanceTimersByTime(220);
+      fireEvent.keyDown(window, { key: "d" });
+      fireEvent.keyUp(window, { key: "d" });
     });
 
     const outputBox = screen.getByText("Output").nextElementSibling as HTMLElement;
 
     expect(outputBox).toHaveTextContent("Your text appears here");
+
+    vi.useRealTimers();
+  });
+
+  it("supports repeated DD backspaces", () => {
+    vi.useFakeTimers();
+
+    render(
+      <StrictMode>
+        <App />
+      </StrictMode>
+    );
+
+    act(() => {
+      fireEvent.keyDown(window, { key: "f" });
+      fireEvent.keyUp(window, { key: "f" });
+      vi.advanceTimersByTime(151);
+      fireEvent.keyDown(window, { key: "k" });
+      fireEvent.keyUp(window, { key: "k" });
+
+      fireEvent.keyDown(window, { key: "j" });
+      fireEvent.keyUp(window, { key: "j" });
+      vi.advanceTimersByTime(151);
+      fireEvent.keyDown(window, { key: "k" });
+      fireEvent.keyUp(window, { key: "k" });
+
+      fireEvent.keyDown(window, { key: "j" });
+      fireEvent.keyUp(window, { key: "j" });
+      vi.advanceTimersByTime(151);
+      fireEvent.keyDown(window, { key: "k" });
+      fireEvent.keyUp(window, { key: "k" });
+
+      fireEvent.keyDown(window, { key: "d" });
+      fireEvent.keyUp(window, { key: "d" });
+      vi.advanceTimersByTime(220);
+      fireEvent.keyDown(window, { key: "d" });
+      fireEvent.keyUp(window, { key: "d" });
+
+      vi.advanceTimersByTime(220);
+
+      fireEvent.keyDown(window, { key: "d" });
+      fireEvent.keyUp(window, { key: "d" });
+      vi.advanceTimersByTime(220);
+      fireEvent.keyDown(window, { key: "d" });
+      fireEvent.keyUp(window, { key: "d" });
+    });
+
+    const outputBox = screen.getByText("Output").nextElementSibling as HTMLElement;
+
+    expect(outputBox).toHaveTextContent(/^e$/);
 
     vi.useRealTimers();
   });
