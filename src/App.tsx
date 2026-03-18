@@ -16,6 +16,7 @@ type PressInfo = {
 };
 
 const THRESHOLD_MS = 150;
+const CHORD_THRESHOLD_MS = 100;
 const SEQUENCE_RESET_MS = 600;
 const MAX_PATTERN_LENGTH = 3;
 const DUPLICATE_PRESS_GUARD_MS = 90;
@@ -25,31 +26,28 @@ const PATTERNS = [
   "R",
   "B",
   "LL",
-  "LR",
-  "LB",
   "RR",
+  "LR",
+  "RL",
+  "LB",
   "RB",
+  "BL",
+  "BR",
   "BB",
-  "LLL",
-  "LLR",
-  "LLB",
   "LRL",
-  "LRR",
-  "LRB",
-  "LBL",
-  "LBR",
-  "LBB",
-  "RLL",
   "RLR",
-  "RLB",
+  "LLR",
   "RRL",
-  "RRR",
   "RRB",
+  "LRR",
+  "RLL",
+  "LLB",
+  "RLB",
+  "LRB",
+  "LBR",
   "RBL",
-  "RBR",
-  "RBB",
-  "BLL",
   "BLR",
+  "BRL",
 ] as const;
 
 const PATTERN_VALUES = [
@@ -325,7 +323,7 @@ export default function App() {
       pendingPress &&
       pendingPress.id !== id &&
       LETTER_KEYS.includes(pendingPress.id) &&
-      now - pendingPress.time <= THRESHOLD_MS
+      now - pendingPress.time <= CHORD_THRESHOLD_MS
     ) {
       if (pendingSingleTimerRef.current) {
         window.clearTimeout(pendingSingleTimerRef.current);
@@ -523,7 +521,7 @@ export default function App() {
           <p className="legend-note">
             <strong>•</strong> means pressing{" "}
             <strong>{labelMode === "physical" ? "F and J" : "L and R"}</strong>{" "}
-            together within {THRESHOLD_MS} ms.{" "}
+            together within {CHORD_THRESHOLD_MS} ms.{" "}
             <strong>{labelMode === "physical" ? "K" : "\u2192"}</strong> finishes a
             sequence.{" "}
             <strong>{labelMode === "physical" ? "DD" : "\u2190\u2190"}</strong> is backspace.
